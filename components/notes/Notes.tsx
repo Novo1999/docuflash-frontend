@@ -7,13 +7,16 @@ import NoteComposer from '@/components/notes/NoteComposer'
 import type { NoteRecord } from '@/types/note'
 import { Button, Modal, Spinner, useOverlayState } from '@heroui/react'
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { FiAlertTriangle } from 'react-icons/fi'
 
 type LoadState = 'loading' | 'error' | 'ready'
 
+const subscribeToHydration = () => () => {}
+
 const Notes = () => {
   const { status, isAuthenticated, openAuthModal } = useAuth()
+  const isHydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false)
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [notes, setNotes] = useState<NoteRecord[]>([])
   const [noteToDelete, setNoteToDelete] = useState<NoteRecord | null>(null)
@@ -39,12 +42,12 @@ const Notes = () => {
     }
   }, [status])
 
-  const handleCreate = useCallback(async (payload: { title?: string; content: string }) => {
+  const handleCreate = useCallback(async (payload: { title?: string; richContent: string }) => {
     const created = await createNote(payload)
     setNotes((current) => [created, ...current])
   }, [])
 
-  const handleSave = useCallback(async (id: string, payload: { title?: string | null; content?: string }) => {
+  const handleSave = useCallback(async (id: string, payload: { title?: string | null; richContent?: string }) => {
     const updated = await updateNote(id, payload)
     setNotes((current) => {
       const rest = current.filter((note) => note.id !== id)
@@ -76,7 +79,7 @@ const Notes = () => {
     }
   }
 
-  if (status === 'loading') {
+  if (!isHydrated || status === 'loading') {
     return (
       <div className="flex items-center justify-center py-20">
         <Spinner className="text-[var(--ink-900)]" />

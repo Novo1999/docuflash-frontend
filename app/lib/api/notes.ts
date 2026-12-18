@@ -15,12 +15,12 @@ export async function getMyNotes(): Promise<NoteRecord[]> {
   return requireApiData(response, 'Failed to load your notes')
 }
 
-export async function createNote(payload: { title?: string; content: string }): Promise<NoteRecord> {
+export async function createNote(payload: { title?: string; richContent: string }): Promise<NoteRecord> {
   const response = await apiClient<NoteRecord>('/api/notes', { method: 'POST', body: payload })
   return requireApiData(response, 'Failed to create note')
 }
 
-export async function updateNote(id: string, payload: { title?: string | null; content?: string }): Promise<NoteRecord> {
+export async function updateNote(id: string, payload: { title?: string | null; richContent?: string }): Promise<NoteRecord> {
   const response = await apiClient<NoteRecord>(`/api/notes/${id}`, { method: 'PATCH', body: payload })
   return requireApiData(response, 'Failed to update note')
 }

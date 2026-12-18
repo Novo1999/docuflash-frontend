@@ -2,26 +2,33 @@
 
 import { Button } from '@heroui/react'
 import { useState } from 'react'
+import { NoteEditor, type NoteDraft } from './NoteEditor'
 import { LuPlus } from 'react-icons/lu'
 
 type NoteComposerProps = {
-  onCreate: (payload: { title?: string; content: string }) => Promise<void>
+  onCreate: (payload: { title?: string; richContent: string }) => Promise<void>
 }
 
 const NoteComposer = ({ onCreate }: NoteComposerProps) => {
   const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
+  const [draft, setDraft] = useState<NoteDraft>({ html: '', text: '' })
+  const [editorKey, setEditorKey] = useState(0)
+  const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
-  const canSave = title.trim().length > 0 || content.trim().length > 0
+  const canSave = title.trim().length > 0 || draft.text.trim().length > 0
 
   const handleCreate = async () => {
     if (!canSave || isSaving) return
+    setError('')
     setIsSaving(true)
     try {
-      await onCreate({ title: title.trim() || undefined, content })
+      await onCreate({ title: title.trim() || undefined, richContent: draft.html })
       setTitle('')
-      setContent('')
+      setDraft({ html: '', text: '' })
+      setEditorKey((key) => key + 1)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your note.')
     } finally {
       setIsSaving(false)
     }
@@ -36,14 +43,8 @@ const NoteComposer = ({ onCreate }: NoteComposerProps) => {
         maxLength={200}
         className="bg-transparent text-sm font-medium text-[var(--ink-900)] placeholder:text-[var(--ink-500)] outline-none"
       />
-      <textarea
-        value={content}
-        onChange={(event) => setContent(event.target.value)}
-        placeholder="Jot something down…"
-        rows={3}
-        maxLength={20000}
-        className="bg-transparent text-sm text-[var(--ink-700)] placeholder:text-[var(--ink-500)] outline-none resize-y min-h-20"
-      />
+      <NoteEditor key={editorKey} onChange={setDraft} />
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="flex justify-end">
         <Button
           onPress={handleCreate}

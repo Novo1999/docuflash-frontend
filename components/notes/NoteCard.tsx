@@ -3,11 +3,13 @@
 import type { NoteRecord } from '@/types/note'
 import { Button } from '@heroui/react'
 import { useState } from 'react'
+import { NoteBody, plainNoteHtml } from './NoteBody'
+import { NoteEditor, type NoteDraft } from './NoteEditor'
 import { LuPencil, LuTrash2 } from 'react-icons/lu'
 
 type NoteCardProps = {
   note: NoteRecord
-  onSave: (id: string, payload: { title?: string | null; content?: string }) => Promise<void>
+  onSave: (id: string, payload: { title?: string | null; richContent?: string }) => Promise<void>
   onDelete: (note: NoteRecord) => void
 }
 
@@ -20,23 +22,33 @@ const formatUpdatedAt = (value: string) => {
 const NoteCard = ({ note, onSave, onDelete }: NoteCardProps) => {
   const [isEditing, setIsEditing] = useState(false)
   const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
+  const [draft, setDraft] = useState<NoteDraft>({ html: '', text: '' })
+  const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+
+  const initialHtml = note.richContent ?? plainNoteHtml(note.content)
 
   const startEditing = () => {
     setTitle(note.title ?? '')
-    setContent(note.content)
+    setDraft({ html: initialHtml, text: note.content })
+    setError('')
     setIsEditing(true)
   }
 
-  const canSave = title.trim().length > 0 || content.trim().length > 0
+  const canSave = title.trim().length > 0 || draft.text.trim().length > 0
 
   const handleSave = async () => {
     if (!canSave || isSaving) return
+    setError('')
     setIsSaving(true)
     try {
-      await onSave(note.id, { title: title.trim() || null, content })
+      await onSave(note.id, {
+        title: title.trim() || null,
+        ...(draft.html !== initialHtml ? { richContent: draft.html } : {}),
+      })
       setIsEditing(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your note.')
     } finally {
       setIsSaving(false)
     }
@@ -52,13 +64,8 @@ const NoteCard = ({ note, onSave, onDelete }: NoteCardProps) => {
           maxLength={200}
           className="bg-transparent text-sm font-medium text-[var(--ink-900)] placeholder:text-[var(--ink-500)] outline-none"
         />
-        <textarea
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
-          rows={4}
-          maxLength={20000}
-          className="bg-transparent text-sm text-[var(--ink-700)] placeholder:text-[var(--ink-500)] outline-none resize-y min-h-20"
-        />
+        <NoteEditor initialHtml={initialHtml} onChange={setDraft} />
+        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onPress={() => setIsEditing(false)} isDisabled={isSaving} className="rounded-full h-9 px-4 text-sm text-ink-600">
             Cancel
@@ -81,7 +88,7 @@ const NoteCard = ({ note, onSave, onDelete }: NoteCardProps) => {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {note.title ? <p className="text-sm font-medium text-[var(--ink-900)] break-words">{note.title}</p> : null}
-          {note.content ? <p className="text-sm text-[var(--ink-700)] whitespace-pre-wrap break-words mt-1">{note.content}</p> : null}
+          {note.content ? <NoteBody content={note.content} richContent={note.richContent} /> : null}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <Button isIconOnly size="sm" variant="ghost" aria-label="Edit note" onPress={startEditing} className="text-ink-600">
